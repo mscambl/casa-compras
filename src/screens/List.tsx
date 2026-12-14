@@ -5,13 +5,13 @@ import { money, round2 } from '../lib/format'
 import { alerts } from '../lib/stats'
 import { todayISO } from '../lib/format'
 import type { Product, ShoppingItem } from '../lib/types'
+import { listSections, type GroupBy } from '../lib/listGroups'
 import { ProductSearch } from '../components/ProductSearch'
 import { Thumb } from '../components/ProductMedia'
 import { ProductSheet } from '../components/ProductSheet'
 import { PurchaseSheet } from '../components/PurchaseSheet'
 import { Icon, Sheet, Stepper, Who, toast } from '../components/ui'
 
-type GroupBy = 'categoria' | 'tienda'
 
 function readGroupBy(): GroupBy {
   try {
@@ -38,27 +38,8 @@ export function ListScreen() {
 
   const pmap = useMemo(() => new Map(products.map((p) => [p.id, p])), [products])
 
-  const groups = useMemo(() => {
-    const g = new Map<string, { name: string; sort: number; items: ShoppingItem[] }>()
-    for (const i of items) {
-      const p = pmap.get(i.product_id)
-      let key: string, name: string, sort: number
-      if (groupBy === 'tienda') {
-        const s = stores.find((x) => x.id === (i.store_id ?? p?.usual_store_id))
-        key = s?.id ?? '_'; name = s?.name ?? 'Cualquier tienda'; sort = s?.sort ?? 999
-      } else {
-        const c = categories.find((x) => x.id === p?.category_id)
-        key = c?.id ?? '_'; name = c?.name ?? 'Sin categoría'; sort = c?.sort ?? 999
-      }
-      if (!g.has(key)) g.set(key, { name, sort, items: [] })
-      g.get(key)!.items.push(i)
-    }
-    const arr = [...g.values()].sort((a, b) => a.sort - b.sort)
-    for (const grp of arr) {
-      grp.items.sort((a, b) => Number(a.checked) - Number(b.checked) || (pmap.get(a.product_id)?.name ?? '').localeCompare(pmap.get(b.product_id)?.name ?? '', 'es'))
-    }
-    return arr
-  }, [items, pmap, categories, stores, groupBy])
+  const simple = useStore((s) => s.simple)
+  const { groups, cart: inCart } = useMemo(() => listSections(items, pmap, categories, stores, groupBy), [items, pmap, categories, stores, groupBy])
 
   const pending = items.filter((i) => !i.checked)
   const checked = items.filter((i) => i.checked)
@@ -101,38 +82,29 @@ export function ListScreen() {
           <section key={g.name}>
             <h2>{g.name}</h2>
             <div className="list">
-              {g.items.map((i) => {
-                const p = pmap.get(i.product_id)
-                if (!p) return null
-                const price = itemPrice(i, p)
-                return (
-                  <div className={`li ${i.checked ? 'done' : ''}`} key={i.id} data-testid="item">
-                    <button className="check-wrap" onClick={() => toggleItem(i)} aria-label={`${i.checked ? 'Desmarcar' : 'Marcar'} ${p.name}`}>
-                      <span className={`check ${i.checked ? 'on' : ''}`}>{i.checked && <Icon name="check" />}</span>
-                    </button>
-                    <Thumb product={p} />
-                    <button className="li-btn" onClick={() => setEditing({ p, i })}>
-                      <div className="title ellipsis">{p.name}</div>
-                      <div className="small muted row" style={{ gap: 6 }}>
-                        <Who userId={i.checked ? i.checked_by : i.added_by} />
-                        <span className="num">{price != null ? money(price) : 'Sin precio'}</span>
-                        {i.note && <span className="ellipsis">· {i.note}</span>}
-                      </div>
-                    </button>
-                    <Stepper value={i.qty} onChange={(n) => setItemQty(i, n)} label={`Cantidad de ${p.name}`} />
-                  </div>
-                )
-              })}
+              {g.items.map((i) => <ItemRow key={i.id} item={i} product={pmap.get(i.product_id)} simple={simple} onDetails={setEditing} />)}
             </div>
           </section>
         ))}
+        {inCart.length > 0 && (
+          <section data-testid="cart">
+            <h2>En el carro · {inCart.length}</h2>
+            <div className="list">
+              {inCart.map((i) => <ItemRow key={i.id} item={i} product={pmap.get(i.product_id)} simple={simple} onDetails={setEditing} />)}
+            </div>
+          </section>
+        )}
       </div>
 
       {items.length > 0 && (
         <div className="totals">
           <div className="grow">
-            <div className="num"><b>{money(est)}</b> <span className="small muted">estimado</span></div>
-            <div className="small muted num">{checked.length ? `En el carro ${money(cart)}` : `${pending.length} por comprar`}{unknown ? ` · ${unknown} sin precio` : ''}</div>
+            {simple ? (
+              <div className="num"><b>{pending.length}</b> <span className="small muted">por comprar · {checked.length} en el carro</span></div>
+            ) : (<>
+              <div className="num"><b>{money(est)}</b> <span className="small muted">estimado</span></div>
+              <div className="small muted num">{checked.length ? `En el carro ${money(cart)}` : `${pending.length} por comprar`}{unknown ? ` · ${unknown} sin precio` : ''}</div>
+            </>)}
           </div>
           <button className="btn primary" disabled={!checked.length} onClick={() => setClosing(true)}>Cerrar compra</button>
         </div>
@@ -142,6 +114,30 @@ export function ListScreen() {
       {closing && <PurchaseSheet items={checked} onClose={() => setClosing(false)} />}
       {staples && <StaplesSheet onClose={() => setStaples(false)} />}
     </>
+  )
+}
+
+/** Una línea de la lista: tocarla la marca; «···» abre la ficha. */
+function ItemRow({ item: i, product: p, simple, onDetails }: { item: ShoppingItem; product?: Product; simple: boolean; onDetails: (e: { p: Product; i: ShoppingItem }) => void }) {
+  if (!p) return null
+  const price = itemPrice(i, p)
+  const who = !simple && <Who userId={i.checked ? i.checked_by : i.added_by} />
+  const priceText = !simple && price != null && <span className="num">{money(price)}</span>
+  return (
+    <div className={`li ${i.checked ? 'done' : ''}`} data-testid="item">
+      <button className="li-btn row" style={{ gap: 10 }} onClick={() => toggleItem(i)} aria-label={`${i.checked ? 'Desmarcar' : 'Marcar'} ${p.name}`}>
+        <span className="check-wrap"><span className={`check ${i.checked ? 'on' : ''}`}>{i.checked && <Icon name="check" />}</span></span>
+        <Thumb product={p} />
+        <span className="grow" style={{ minWidth: 0 }}>
+          <span className="title ellipsis" style={{ display: 'block' }}>{p.name}</span>
+          {(who || priceText || i.note) && (
+            <span className="small muted row" style={{ gap: 6 }}>{who}{priceText}{i.note && <span className="ellipsis">{priceText ? '· ' : ''}{i.note}</span>}</span>
+          )}
+        </span>
+      </button>
+      <Stepper value={i.qty} onChange={(n) => setItemQty(i, n)} label={`Cantidad de ${p.name}`} />
+      <button className="btn sm more-btn" onClick={() => onDetails({ p, i })} aria-label={`Detalles de ${p.name}`}>···</button>
+    </div>
   )
 }
 

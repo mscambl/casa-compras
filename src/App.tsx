@@ -8,21 +8,9 @@ import { SpendingScreen } from './screens/Spending'
 import { MoreScreen } from './screens/More'
 import { MenuScreen } from './screens/Menu'
 import { Icon, Toasts, toast } from './components/ui'
+import { tabFromHash, visibleTabs, type Tab } from './lib/tabs'
 
-export type Tab = 'inicio' | 'lista' | 'menu' | 'casa' | 'gastos' | 'mas'
-const TABS: { id: Tab; label: string; icon: string }[] = [
-  { id: 'inicio', label: 'Inicio', icon: 'home' },
-  { id: 'lista', label: 'Lista', icon: 'list' },
-  { id: 'menu', label: 'Menú', icon: 'food' },
-  { id: 'casa', label: 'En casa', icon: 'box' },
-  { id: 'gastos', label: 'Gastos', icon: 'euro' },
-  { id: 'mas', label: 'Más', icon: 'more' },
-]
-
-const tabFromHash = (): Tab => {
-  const h = location.hash.replace('#/', '') as Tab
-  return TABS.some((t) => t.id === h) ? h : 'inicio'
-}
+export type { Tab } from './lib/tabs'
 
 export function App() {
   const [session, setSession] = useState<'loading' | 'out' | 'in'>('loading')
@@ -53,17 +41,19 @@ export function App() {
 }
 
 function Main() {
-  const [tab, setTab] = useState<Tab>(tabFromHash)
+  const simple = useStore((s) => s.simple)
+  const [tab, setTab] = useState<Tab>(() => tabFromHash(location.hash, simple))
   const loaded = useStore((s) => s.loaded)
   const household = useStore((s) => s.household)
   const error = useStore((s) => s.error)
   const pendingCount = useStore((s) => s.items.filter((i) => !i.checked).length)
 
   useEffect(() => {
-    const onHash = () => setTab(tabFromHash())
+    const onHash = () => setTab(tabFromHash(location.hash, simple))
+    onHash() // al cambiar de modo, si la pestaña abierta se oculta, se va a la primera
     window.addEventListener('hashchange', onHash)
     return () => window.removeEventListener('hashchange', onHash)
-  }, [])
+  }, [simple])
 
   // Tiempo dedicado a la app (métrica de "tiempo organizando la compra").
   const since = useRef(Date.now())
@@ -105,9 +95,9 @@ function Main() {
       {tab === 'menu' && <MenuScreen />}
       {tab === 'casa' && <PantryScreen />}
       {tab === 'gastos' && <SpendingScreen />}
-      {tab === 'mas' && <MoreScreen onSignOut={signOut} />}
+      {tab === 'mas' && <MoreScreen simple={simple} onSignOut={signOut} />}
       <nav className="nav">
-        {TABS.map((t) => (
+        {visibleTabs(simple).map((t) => (
           <button key={t.id} aria-current={tab === t.id ? 'page' : undefined} onClick={() => go(t.id)}>
             <Icon name={t.icon} />
             {t.label}

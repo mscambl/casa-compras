@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { getState, remove, supabase, update, upsert, uid, useStore } from '../lib/store'
+import { getState, remove, setSimple, supabase, update, upsert, uid, useStore } from '../lib/store'
 import { money, packLabel, todayISO, unitPriceLabel } from '../lib/format'
 import { rank } from '../lib/text'
 import { GROUPS, type BudgetGroup, type Product, type Store } from '../lib/types'
@@ -8,20 +8,21 @@ import { Icon, Sheet, toast } from '../components/ui'
 
 type Panel = null | 'catalogo' | 'tiendas' | 'categorias' | 'exportar' | 'cuenta'
 
-export function MoreScreen({ onSignOut }: { onSignOut: () => void }) {
+export function MoreScreen({ simple, onSignOut }: { simple: boolean; onSignOut: () => void }) {
   const [panel, setPanel] = useState<Panel>(null)
   const s = useStore((x) => x)
   const me = s.members.find((m) => m.user_id === s.userId)
-  const entries: { id: Panel; label: string; hint: string }[] = [
+  const all: { id: Panel; label: string; hint: string }[] = [
     { id: 'catalogo', label: 'Catálogo de productos', hint: `${s.products.length} productos` },
     { id: 'tiendas', label: 'Tiendas', hint: s.stores.filter((x) => x.active).map((x) => x.name).join(', ') },
     { id: 'categorias', label: 'Categorías', hint: 'Y a qué grupo de presupuesto cuentan' },
     { id: 'exportar', label: 'Exportar datos', hint: 'CSV y JSON con todo el historial' },
     { id: 'cuenta', label: 'Mi cuenta', hint: me ? `${me.display_name} · ${me.email ?? ''}` : '' },
   ]
+  const entries = simple ? all.filter((e) => e.id === 'cuenta') : all
   return (
     <>
-      <div className="page-head"><h1>Más</h1></div>
+      <div className="page-head"><h1>{simple ? 'Cuenta' : 'Más'}</h1></div>
       <div className="page stack">
         <div className="list">
           {entries.map((e) => (
@@ -34,7 +35,7 @@ export function MoreScreen({ onSignOut }: { onSignOut: () => void }) {
           {s.online ? 'Conectado' : 'Sin conexión'}{s.pending ? ` · ${s.pending} cambios por enviar` : ''}
           {s.lastSync && ` · sincronizado ${new Date(s.lastSync).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}`}
         </p>
-        <p className="small muted">Próximamente: comparación entre tiendas y asistente.</p>
+        {!simple && <p className="small muted">Próximamente: comparación entre tiendas y asistente.</p>}
       </div>
       {panel === 'catalogo' && <Catalog onClose={() => setPanel(null)} />}
       {panel === 'tiendas' && <Stores onClose={() => setPanel(null)} />}
@@ -302,6 +303,9 @@ function Account({ onClose, onSignOut }: { onClose: () => void; onSignOut: () =>
   return (
     <Sheet title="Mi cuenta" onClose={onClose}>
       <div className="stack">
+        <label className="toggle"><span>Modo sencillo en este móvil<br /><span className="small muted">Solo Lista, Menú y En casa, sin precios</span></span>
+          <input type="checkbox" checked={s.simple} onChange={(e) => { setSimple(e.target.checked); toast(e.target.checked ? 'Modo sencillo activado' : 'Modo completo activado') }} />
+        </label>
         <label className="field"><span>Nombre visible</span><input className="input" value={name} maxLength={40} onChange={(e) => setName(e.target.value)} /></label>
         <button className="btn block" onClick={() => {
           if (!me || !name.trim()) return

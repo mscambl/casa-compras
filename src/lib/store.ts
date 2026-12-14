@@ -41,6 +41,8 @@ export interface State extends Data {
   yieldsReady: boolean
   /** false si la base de datos aún no tiene products.codes e inventory.lots. */
   packsReady: boolean
+  /** Modo sencillo: menos pestañas y menos datos. Es de este móvil, no del hogar. */
+  simple: boolean
 }
 
 type TableName = 'products' | 'categories' | 'stores' | 'shopping_items' | 'inventory' | 'budgets' | 'events' | 'members' | 'households'
@@ -54,6 +56,7 @@ type Op =
 
 const CACHE_KEY = 'cc-cache-v1'
 const QUEUE_KEY = 'cc-queue-v1'
+const SIMPLE_KEY = 'cc-simple'
 
 const empty: Data = {
   household: null, members: [], categories: [], stores: [], products: [], items: [], inventory: [], budgets: [], purchases: [], events: [],
@@ -92,6 +95,7 @@ let state: State = {
   photosReady: (cached.products ?? []).some((p) => 'photos' in p),
   yieldsReady: (cached.recipes ?? []).some((r) => 'yields' in r),
   packsReady: (cached.inventory ?? []).some((r) => 'lots' in r),
+  simple: safeGet<boolean>(SIMPLE_KEY, false),
 }
 
 const listeners = new Set<() => void>()
@@ -109,6 +113,11 @@ function persistCache() {
     const { household, members, categories, stores, products, items, inventory, budgets, purchases, events, recipes, plan } = state
     safeSet(CACHE_KEY, { household, members, categories, stores, products, items, inventory, budgets, purchases, events, recipes, plan })
   }, 300)
+}
+
+export function setSimple(simple: boolean) {
+  safeSet(SIMPLE_KEY, simple)
+  set({ simple })
 }
 
 export function getState() {

@@ -79,7 +79,7 @@ await step('La categoría se sugiere sola', async () => {
 })
 
 await step('Editar precio estimado y formato (1 kg)', async () => {
-  await item(mike.page, 'Arroz redondo').locator('.li-btn').click()
+  await item(mike.page, 'Arroz redondo').locator('.more-btn').click()
   await mike.page.getByLabel('Precio estimado (ud)').fill('1,20')
   await mike.page.getByPlaceholder('Ej. 500').fill('1')
   await mike.page.locator('.sheet select').nth(3).selectOption('kg')
@@ -151,14 +151,14 @@ await step('Precio por kg en el catálogo (1,15 €/kg)', async () => {
 await step('Formato en metros: 30 m de papel de aluminio y precio por metro', async () => {
   await mike.page.click('nav >> text=Lista')
   await addToList(mike.page, 'Papel de aluminio')
-  await item(mike.page, 'Papel de aluminio').locator('.li-btn').click()
+  await item(mike.page, 'Papel de aluminio').locator('.more-btn').click()
   await mike.page.getByPlaceholder('Ej. 500').fill('30')
   await mike.page.locator('.sheet select').filter({ has: mike.page.locator('option[value=cm]') }).selectOption('m')
   await mike.page.click('.sheet button:has-text("Guardar")')
   // Deja llegar el eco en tiempo real del alta antes de volver a abrir la ficha.
   await mike.page.waitForFunction(() => window.__cc.getState().pending === 0)
   await mike.page.waitForTimeout(1500)
-  await item(mike.page, 'Papel de aluminio').locator('.li-btn').click()
+  await item(mike.page, 'Papel de aluminio').locator('.more-btn').click()
   assert(await mike.page.getByPlaceholder('Ej. 500').inputValue() === '30', 'no guardó el formato')
   await mike.page.getByPlaceholder('Precio visto (€)').fill('2,40')
   await mike.page.click('.sheet button:has-text("Guardar precio")')
@@ -167,7 +167,7 @@ await step('Formato en metros: 30 m de papel de aluminio y precio por metro', as
 })
 
 await step('Historial de precios: corregir y borrar un precio', async () => {
-  await item(mike.page, 'Papel de aluminio').locator('.li-btn').click()
+  await item(mike.page, 'Papel de aluminio').locator('.more-btn').click()
   await mike.page.getByTestId('price').first().click()
   const ed = mike.page.getByTestId('price-edit')
   await ed.getByLabel('Precio (€)').fill('2,10')
@@ -176,13 +176,13 @@ await step('Historial de precios: corregir y borrar un precio', async () => {
   await mike.page.getByText('0,07 €/m').waitFor()
   await mike.page.keyboard.press('Escape')
   await item(mike.page, 'Papel de aluminio').getByText('2,10 €').waitFor()
-  await item(mike.page, 'Papel de aluminio').locator('.li-btn').click()
+  await item(mike.page, 'Papel de aluminio').locator('.more-btn').click()
   await mike.page.getByTestId('price').first().click()
   await mike.page.getByTestId('price-edit').locator('button:has-text("Borrar")').click()
   await mike.page.getByTestId('price-edit').locator('button:has-text("Toca otra vez")').click()
   await mike.page.getByText('Aún no hay precios').waitFor()
   await mike.page.keyboard.press('Escape')
-  await item(mike.page, 'Papel de aluminio').getByText('Sin precio').waitFor()
+  await mike.page.waitForFunction(() => ![...document.querySelectorAll('[data-testid=item]')].some((e) => e.textContent.includes('Papel de aluminio') && e.textContent.includes('2,10')))
 })
 
 await step('Presupuesto: Silvia lo fija y Mike lo ve en inicio', async () => {
@@ -472,7 +472,7 @@ await step('Escanear código: busca en Open Food Facts y lo añade a la lista', 
 })
 
 await step('Ficha: Nutri-Score, alérgenos y tabla nutricional', async () => {
-  await item(mike.page, 'Yogur griego natural').locator('.li-btn').click()
+  await item(mike.page, 'Yogur griego natural').locator('.more-btn').click()
   const info = mike.page.getByTestId('pack-info')
   await info.locator('.nutri.c').waitFor()
   await info.locator('.tag', { hasText: 'Leche' }).waitFor()
@@ -488,7 +488,7 @@ await step('Foto propia: Mike la sube y Silvia la ve', async () => {
   await mike.page.getByText('Foto guardada').waitFor()
   await shot(mike.page, 'ficha-foto')
   await mike.page.keyboard.press('Escape')
-  await item(silvia.page, 'Yogur griego natural').locator('.li-btn').click()
+  await item(silvia.page, 'Yogur griego natural').locator('.more-btn').click()
   await silvia.page.waitForFunction(() => {
     const i = document.querySelector('[data-testid=gallery] button img')
     return i && i.src.includes('/storage/v1/object/sign/product-photos/') && i.complete && i.naturalWidth > 0
@@ -523,7 +523,7 @@ await step('Código de cosmética: lo encuentra en Open Beauty Facts', async () 
 })
 
 await step('Pack: el código del pack suma sus unidades al mismo producto', async () => {
-  await item(mike.page, 'Yogur griego natural').locator('.li-btn').click()
+  await item(mike.page, 'Yogur griego natural').locator('.more-btn').click()
   await mike.page.click('.sheet button:has-text("Añadir código")')
   const sc = mike.page.locator('.sheet').last()
   await sc.getByLabel('Número del código de barras').fill('8410000001242')
@@ -560,6 +560,31 @@ await step('Caducidades: dos fechas y se gasta primero la más próxima', async 
     const r = s.inventory.find((x) => x.product_id === p.id)
     return r.qty === 3 && r.lots.length === 2 && r.lots[0].qty === 1 && r.expires_on === first
   }, iso(3))
+})
+
+await step('Modo sencillo: Silvia lo activa, ve Lista, Menú, En casa y Cuenta, y marca tocando la fila', async () => {
+  const pg = silvia.page
+  await pg.click('nav >> text=Más')
+  await pg.click('text=Mi cuenta')
+  await pg.getByLabel(/Modo sencillo/).check()
+  await pg.keyboard.press('Escape')
+  await pg.waitForFunction(() => [...document.querySelectorAll('nav button')].map((b) => b.textContent.replace(/\d+/g, '').trim()).join('|') === 'Lista|Menú|En casa|Cuenta')
+  await pg.click('nav >> text=Lista')
+  await addToList(pg, 'Servilletas')
+  const row = item(pg, 'Servilletas')
+  await row.waitFor()
+  assert(!(await pg.locator('.totals').textContent()).includes('€'), 'el modo sencillo no enseña precios')
+  await row.locator('.li-btn').click()
+  await pg.getByTestId('cart').filter({ hasText: 'Servilletas' }).waitFor()
+  await item(pg, 'Servilletas').locator('.more-btn').click()
+  await pg.locator('.sheet').getByText('Cantidad').first().waitFor()
+  await pg.keyboard.press('Escape')
+  await item(pg, 'Servilletas').locator('.li-btn').click()
+  await pg.click('nav >> text=Cuenta')
+  await pg.click('text=Mi cuenta')
+  await pg.getByLabel(/Modo sencillo/).uncheck()
+  await pg.keyboard.press('Escape')
+  await pg.locator('nav >> text=Gastos').waitFor()
 })
 
 await step('Una persona ajena no ve ni puede escribir datos', async () => {
