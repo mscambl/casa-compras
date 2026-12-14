@@ -59,3 +59,16 @@ export function guessCategoryName(name: string): string | null {
   }
   return best
 }
+
+/** «leche, huevos y pan» → tres nombres. Lo que ya existe con ese nombre entero no se parte. */
+export function splitNames(text: string, isKnown: (name: string) => boolean): string[] {
+  const whole = text.trim()
+  if (isKnown(whole)) return [whole]
+  const seen = new Set<string>()
+  return whole.split(/[,;\n]|\s+y\s+/i).map((s) => s.trim()).filter((s) => {
+    const k = norm(s)
+    if (!k || seen.has(k)) return false
+    seen.add(k)
+    return true
+  })
+}

@@ -40,6 +40,9 @@ export function ProductSheet({ product, item, onClose }: { product: Product; ite
   const [newPriceStore, setNewPriceStore] = useState(product.usual_store_id ?? '')
   const [newPriceOffer, setNewPriceOffer] = useState(false)
   const [editingPrice, setEditingPrice] = useState<string | null>(null)
+  // Modo sencillo: primero lo justo (cantidad y nota, o cuánto hay); el resto, con «Ver todo».
+  const simple = useStore((s) => s.simple)
+  const [full, setFull] = useState(!simple)
 
   /** El último precio pagado (ticket o manual) es el que se usa para estimar la lista. */
   const syncLastPrice = (list: PriceObservation[]) => {
@@ -104,6 +107,26 @@ export function ProductSheet({ product, item, onClose }: { product: Product; ite
       setNewPrice('')
       toast('Precio guardado')
     })
+  }
+
+  if (!full) {
+    return (
+      <Sheet title={product.name} onClose={onClose}>
+        <div className="stack" data-testid="short-sheet">
+          {item ? (
+            <div className="grid2">
+              <label className="field"><span>Cantidad</span><input className="input" inputMode="decimal" value={qty} onChange={(e) => setQty(e.target.value)} /></label>
+              <label className="field"><span>Nota</span><input className="input" value={note} maxLength={200} onChange={(e) => setNote(e.target.value)} placeholder="Marca, tamaño…" /></label>
+            </div>
+          ) : (
+            <label className="field"><span>Tenemos</span><input className="input" inputMode="decimal" value={stock} placeholder="0" onChange={(e) => setStockStr(e.target.value)} /></label>
+          )}
+          <button className="btn primary block" onClick={save}>Guardar</button>
+          {item && <button className="btn block" onClick={() => { removeItem(item); onClose() }}>Quitar de la lista</button>}
+          <button className="btn ghost block" onClick={() => setFull(true)}>Ver todo: categoría, tienda, precios…</button>
+        </div>
+      </Sheet>
+    )
   }
 
   return (
