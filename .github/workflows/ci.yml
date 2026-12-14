@@ -17,7 +17,3 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npx tsc -p .
-      - uses: denoland/setup-deno@v2
-        with:
-          deno-version: v2.x
-      - run: npm run test:fn

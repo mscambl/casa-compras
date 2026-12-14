@@ -279,37 +279,36 @@ await step('Editar compra cerrada: separar por tiendas y corregir una cantidad',
   assert(Math.abs(lp - 2.85 / (q + 1)) < 0.011, `último precio de la leche ${lp}`)
 })
 
-await step('Ticket por foto: sin la función activada lo explica', async () => {
+await step('Ticket con Claude: las instrucciones llevan mis productos y tiendas', async () => {
   await mike.page.click('nav >> text=Gastos')
-  await mike.page.route('**/functions/v1/leer-ticket', (r) => r.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ error: 'sin_clave' }) }))
-  const photo = await mike.page.screenshot({ type: 'jpeg', clip: { x: 0, y: 0, width: 200, height: 300 } })
-  await mike.page.getByLabel('Foto del ticket').setInputFiles({ name: 'ticket.jpg', mimeType: 'image/jpeg', buffer: photo })
-  await mike.page.getByText('aún no está activada').waitFor({ timeout: 8000 })
-  await mike.page.unroute('**/functions/v1/leer-ticket')
+  await mike.page.click('button:has-text("Ticket")')
+  const prompt = await mike.page.getByLabel('Instrucciones para Claude').inputValue()
+  assert(prompt.includes('Leche') && prompt.includes('Mercadona') && prompt.includes('JSON'), 'instrucciones incompletas')
 })
 
-await step('Ticket por foto: lee líneas, crea lo nuevo y guarda la compra con origen foto', async () => {
-  let sent
-  await mike.page.route('**/functions/v1/leer-ticket', async (r) => {
-    sent = r.request().postDataJSON()
-    const leche = sent.products.find((p) => p.name === 'Leche')
-    const merca = sent.stores.find((s) => s.name === 'Mercadona')
-    await r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ticket: {
-      store_id: merca.id, date: '2026-12-01', total: 6.4,
-      lines: [
-        { text: 'LECHE ENTERA 1L', name: 'Leche', product_id: leche.id, qty: 2, line_total: 1.9 },
-        { text: 'AC.OLIVA V.EXTRA', name: 'Aceite de oliva virgen extra', product_id: null, qty: 1, line_total: 4.5 },
-      ],
-    } }) })
-  })
-  const photo = await mike.page.screenshot({ type: 'jpeg', clip: { x: 0, y: 0, width: 200, height: 300 } })
+await step('Ticket con Claude: lo pegado que no es un ticket se avisa', async () => {
+  await mike.page.getByLabel('Respuesta de Claude').fill('No veo bien la foto, ¿puedes repetirla?')
+  await mike.page.click('button:has-text("Revisar ticket")')
+  await mike.page.getByText('No encuentro un ticket').waitFor()
+})
+
+await step('Ticket con Claude: pegar la respuesta, crear lo nuevo y guardar con origen foto', async () => {
   const before = await mike.page.evaluate(() => window.__cc.getState().purchases.length)
-  await mike.page.getByLabel('Foto del ticket').setInputFiles({ name: 'ticket.jpg', mimeType: 'image/jpeg', buffer: photo })
-  await mike.page.getByText('Revisar ticket').waitFor({ timeout: 8000 })
-  assert(sent.media_type === 'image/jpeg' && sent.image.length > 100, 'no se mandó la foto')
+  const answer = 'Aquí tienes:\n```json\n' + JSON.stringify({
+    store: 'Mercadona', date: '2026-12-01', total: 6.4,
+    lines: [
+      { text: 'LECHE ENTERA 1L', name: 'Leche', qty: 2, line_total: 1.9 },
+      { text: 'AC.OLIVA V.EXTRA', name: 'Aceite de oliva virgen extra', qty: 1, line_total: 4.5 },
+    ],
+  }) + '\n```'
+  await mike.page.getByLabel('Respuesta de Claude').fill(answer)
+  await mike.page.click('button:has-text("Revisar ticket")')
+  await mike.page.getByText('Revisar ticket', { exact: true }).waitFor()
   await mike.page.getByText('Ticket: AC.OLIVA V.EXTRA').waitFor()
   assert(await mike.page.getByTestId('ticket-line').filter({ hasText: 'Aceite de oliva' }).getByText('nuevo').count() === 1, 'falta la marca de nuevo')
+  assert(await mike.page.getByTestId('ticket-line').filter({ hasText: 'Leche' }).getByText('nuevo').count() === 0, 'la leche no es nueva')
   assert(await mike.page.getByLabel('Importe de Leche').inputValue() === '1,9', 'importe de la leche')
+  await mike.page.waitForTimeout(400)
   await shot(mike.page, 'ticket-revisar')
   await mike.page.click('button:has-text("Guardar compra")')
   await mike.page.getByText('Compra guardada: 6,40').waitFor({ timeout: 8000 })
@@ -320,7 +319,6 @@ await step('Ticket por foto: lee líneas, crea lo nuevo y guarda la compra con o
       aceite: s.products.filter((x) => x.name === 'Aceite de oliva virgen extra').length }
   }, before)
   assert(res.count === 1 && res.source === 'foto' && res.store === 'Mercadona' && res.aceite === 1, JSON.stringify(res))
-  await mike.page.unroute('**/functions/v1/leer-ticket')
 })
 
 await step('Exportar CSV de compras', async () => {

@@ -163,7 +163,7 @@ export function PurchaseSheet({ items, ticket, onClose }: { items: ShoppingItem[
   return (
     <Sheet title={ticket ? 'Revisar ticket' : items.length ? 'Cerrar compra' : 'Registrar compra'} onClose={onClose}>
       <div className="stack">
-        {ticket && <p className="small muted" style={{ margin: 0 }}>Leído de la foto. Revisa productos e importes antes de guardar; lo marcado como «nuevo» se añadirá a tus productos.</p>}
+        {ticket && <p className="small muted" style={{ margin: 0 }}>Leído por Claude. Revisa productos e importes antes de guardar; lo marcado como «nuevo» se añadirá a tus productos.</p>}
         <div className="grid2">
           {!multi && (
             <label className="field"><span>Tienda</span>

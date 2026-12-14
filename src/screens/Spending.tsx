@@ -1,11 +1,11 @@
-import { useMemo, useRef, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { reloadPurchases, rpcNow, type PurchaseWithLines, useStore } from '../lib/store'
 import { setBudget } from '../lib/actions'
 import { addMonths, money, monthKey, monthLabel, parseNum, pctChange, pctFmt, shortDate, todayISO } from '../lib/format'
 import { budgetFor, forecast, metrics, monthSpend, topProducts } from '../lib/stats'
 import { GROUPS, type BudgetGroup } from '../lib/types'
 import { PurchaseSheet } from '../components/PurchaseSheet'
-import { readTicket } from '../lib/readTicket'
+import { TicketPaste } from '../components/TicketPaste'
 import type { Ticket } from '../lib/ticket'
 import { PurchaseEdit } from '../components/PurchaseEdit'
 import { ConfirmButton, Icon, Sheet, memberName, toast } from '../components/ui'
@@ -20,27 +20,9 @@ export function SpendingScreen() {
   const [month, setMonth] = useState(current)
   const [manual, setManual] = useState(false)
   const [ticket, setTicket] = useState<Ticket | null>(null)
-  const [reading, setReading] = useState(false)
-  const photoInput = useRef<HTMLInputElement>(null)
+  const [pasting, setPasting] = useState(false)
   const [budgetOpen, setBudgetOpen] = useState(false)
   const [viewing, setViewing] = useState<PurchaseWithLines | null>(null)
-
-  async function onTicketPhoto(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0]
-    e.target.value = ''
-    if (!file) return
-    if (!navigator.onLine) return toast('Necesitas conexión para leer el ticket', 'error')
-    setReading(true)
-    try {
-      const t = await readTicket(file)
-      if (!t.lines.length && t.total == null) toast('No se ha leído nada en la foto. Prueba con el ticket entero, plano y con luz.', 'error')
-      else setTicket(t)
-    } catch (err) {
-      toast((err as Error).message, 'error')
-    } finally {
-      setReading(false)
-    }
-  }
 
   const isCurrent = month === current
   const day = Number(today.slice(8, 10))
@@ -60,10 +42,7 @@ export function SpendingScreen() {
     <>
       <div className="page-head">
         <h1>Gastos</h1>
-        <button className="btn sm" disabled={reading} onClick={() => photoInput.current?.click()}>
-          <Icon name="camera" /> {reading ? 'Leyendo…' : 'Ticket'}
-        </button>
-        <input ref={photoInput} type="file" accept="image/*" capture="environment" hidden aria-label="Foto del ticket" onChange={onTicketPhoto} />
+        <button className="btn sm" onClick={() => setPasting(true)}><Icon name="camera" /> Ticket</button>
         <button className="btn sm" onClick={() => setManual(true)}><Icon name="plus" /> Compra</button>
       </div>
       <div className="page stack">
@@ -161,6 +140,7 @@ export function SpendingScreen() {
         )}
       </div>
       {manual && <PurchaseSheet items={[]} onClose={() => setManual(false)} />}
+      {pasting && <TicketPaste onClose={() => setPasting(false)} onTicket={(t) => { setPasting(false); setTicket(t) }} />}
       {ticket && <PurchaseSheet items={[]} ticket={ticket} onClose={() => setTicket(null)} />}
       {budgetOpen && <BudgetSheet month={month} onClose={() => setBudgetOpen(false)} />}
       {viewing && <PurchaseDetail p={viewing} onClose={() => setViewing(null)} />}
