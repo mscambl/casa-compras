@@ -36,11 +36,19 @@ before(async () => {
 
 after(() => { api.close(); for (const s of servers) s.kill() })
 
+async function freePort() {
+  const s = http.createServer()
+  await new Promise((r) => s.listen(0, '127.0.0.1', r))
+  const { port } = s.address()
+  await new Promise((r) => s.close(r))
+  return port
+}
+
 async function startFunction(env) {
-  // Deno.serve escucha en el 8000: una función cada vez.
+  // Una función cada vez, en un puerto libre (DENO_SERVE_ADDRESS cambia el de Deno.serve).
   for (const s of servers.splice(0)) { s.kill(); await new Promise((r) => (s.exitCode != null ? r() : s.once('exit', r))) }
   const p = spawn(DENO, ['run', '--allow-net', '--allow-env', '--allow-read', FN], {
-    env: { ...cleanEnv, ANTHROPIC_BASE_URL: apiUrl, ANTHROPIC_API_KEY: '', ...env },
+    env: { ...cleanEnv, DENO_SERVE_ADDRESS: `tcp:127.0.0.1:${await freePort()}`, ANTHROPIC_BASE_URL: apiUrl, ANTHROPIC_API_KEY: '', ...env },
     stdio: ['ignore', 'pipe', 'pipe'],
   })
   servers.push(p)
