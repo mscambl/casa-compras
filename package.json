@@ -7,7 +7,8 @@
     "build": "tsc && vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "test:e2e": "node e2e/run.mjs"
+    "test:e2e": "node e2e/run.mjs",
+    "test:fn": "node --test e2e/leer-ticket.test.mjs"
   },
   "devDependencies": {
     "@types/react": "^18.3.31",
