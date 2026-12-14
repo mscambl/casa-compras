@@ -11,7 +11,8 @@ export function findProductByName(name: string): Product | undefined {
   return getState().products.find((p) => norm(p.name) === n)
 }
 
-export function createProduct(name: string, extra: Partial<Product> = {}): Product {
+/** Producto nuevo sin guardar todavía (por ejemplo, una línea de ticket que aún se está revisando). */
+export function draftProduct(name: string, extra: Partial<Product> = {}): Product {
   const s = getState()
   const catName = guessCategoryName(name)
   const cat = catName ? s.categories.find((c) => c.name === catName) : undefined
@@ -32,6 +33,11 @@ export function createProduct(name: string, extra: Partial<Product> = {}): Produ
     archived: false,
     ...extra,
   }
+  return p
+}
+
+export function createProduct(name: string, extra: Partial<Product> = {}): Product {
+  const p = draftProduct(name, extra)
   upsert('products', p)
   return p
 }
