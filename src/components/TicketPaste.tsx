@@ -36,7 +36,9 @@ export function TicketPaste({ onTicket, onClose }: { onTicket: (t: Ticket) => vo
   return (
     <Sheet title="Ticket con Claude" onClose={onClose}>
       <div className="stack">
-        <p className="small muted" style={{ margin: 0 }}>Usa la app de Claude que ya tienes: no cuesta nada extra.</p>
+        <p className="small muted" style={{ margin: 0 }}>Usa la app de Claude que ya tienes: no cuesta nada extra.
+          Si guardas las instrucciones en un proyecto «Tickets» de Claude, solo tienes que hacer la foto en ese proyecto y saltar al paso 3.
+          Vuelve a copiarlas de vez en cuando (por ejemplo, una vez al mes) para que lleven tus productos nuevos.</p>
         <h2>1 · Copia las instrucciones</h2>
         <button className="btn block" onClick={copy}>Copiar instrucciones</button>
         <details>
@@ -44,7 +46,7 @@ export function TicketPaste({ onTicket, onClose }: { onTicket: (t: Ticket) => vo
           <textarea className="input" readOnly rows={6} value={prompt} aria-label="Instrucciones para Claude" />
         </details>
         <h2>2 · En Claude, haz la foto del ticket</h2>
-        <p className="small muted" style={{ margin: 0 }}>Adjunta la foto, pega las instrucciones en el mismo mensaje y envía. Copia la respuesta.</p>
+        <p className="small muted" style={{ margin: 0 }}>En el proyecto «Tickets», solo la foto. Sin proyecto: la foto y las instrucciones en el mismo mensaje. Copia la respuesta.</p>
         <h2>3 · Pega la respuesta</h2>
         <textarea className="input" rows={5} value={answer} placeholder='{"store": …}' aria-label="Respuesta de Claude" onChange={(e) => setAnswer(e.target.value)} />
         <div className="grid2">

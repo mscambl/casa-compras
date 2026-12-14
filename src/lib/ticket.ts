@@ -13,9 +13,12 @@ export interface Ticket { store_id: string | null; date: string | null; total: n
 interface Named { id: string; name: string }
 export interface TicketContext { products: Named[]; stores: Named[]; today: string }
 
-/** Lo que se pega en Claude junto a la foto. Lleva los nombres de casa para que los reutilice. */
+/**
+ * Instrucciones para Claude. Valen pegadas junto a una foto o guardadas una vez en un proyecto
+ * «Tickets». Llevan los nombres de casa para que los reutilice.
+ */
 export function ticketPrompt(products: Named[], stores: Named[]): string {
-  return `Lee la foto de este ticket de compra y responde SOLO con un JSON así, sin nada más:
+  return `Cada vez que te mande la foto de un ticket de compra, léela y responde SOLO con un JSON así, sin nada más:
 
 {"store": "…", "date": "AAAA-MM-DD", "total": 0.00, "lines": [{"text": "…", "name": "…", "qty": 1, "line_total": 0.00}]}
 
@@ -28,6 +31,8 @@ export function ticketPrompt(products: Named[], stores: Named[]): string {
   - qty: unidades compradas (kilos si va al peso).
   - line_total: lo pagado por esa línea en euros, ya restados los descuentos que le correspondan.
 No inventes nada que no se vea en la foto.
+
+Si no te llega una foto de un ticket, dímelo en una frase.
 
 Mis productos:
 ${products.map((p) => p.name).join('\n')}`
