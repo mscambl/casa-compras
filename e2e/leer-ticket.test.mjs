@@ -59,7 +59,7 @@ async function startFunction(env) {
     p.stdout.on('data', on); p.stderr.on('data', on)
     p.once('exit', (c) => reject(new Error(`deno salió con ${c}:\n${log}`)))
   })
-  const url = log.match(/https?:\/\/[^\s]+/)[0].replace('0.0.0.0', '127.0.0.1').replace('localhost', '127.0.0.1')
+  const url = log.match(/Listening on (https?:\/\/[^\s]+)/i)[1].replace('0.0.0.0', '127.0.0.1').replace('localhost', '127.0.0.1')
   return (body) => fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
 }
 
