@@ -40,7 +40,7 @@ npm install
 npx supabase start          # Supabase local (Docker)
 ./scripts/dev-seed.sh       # hogar de prueba: mike@test.local / silvia@test.local, contraseña prueba1234
 npm run dev
-npm test                    # cálculos (precio unitario, gasto, previsión, avisos)
+npm test                    # cálculos (precio unitario, gasto, previsión, avisos, ticket leído)
 npm run build && npx vite preview --port 4173 &
 node e2e/run.mjs            # prueba completa con dos usuarios a la vez
 ```

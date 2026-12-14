@@ -34,7 +34,7 @@ export function MoreScreen({ onSignOut }: { onSignOut: () => void }) {
           {s.online ? 'Conectado' : 'Sin conexión'}{s.pending ? ` · ${s.pending} cambios por enviar` : ''}
           {s.lastSync && ` · sincronizado ${new Date(s.lastSync).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}`}
         </p>
-        <p className="small muted">Próximamente: escaneo de tickets, comparación entre tiendas, planificador de menús y asistente.</p>
+        <p className="small muted">Próximamente: comparación entre tiendas y asistente.</p>
       </div>
       {panel === 'catalogo' && <Catalog onClose={() => setPanel(null)} />}
       {panel === 'tiendas' && <Stores onClose={() => setPanel(null)} />}

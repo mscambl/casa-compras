@@ -5,6 +5,8 @@ import { addMonths, money, monthKey, monthLabel, parseNum, pctChange, pctFmt, sh
 import { budgetFor, forecast, metrics, monthSpend, topProducts } from '../lib/stats'
 import { GROUPS, type BudgetGroup } from '../lib/types'
 import { PurchaseSheet } from '../components/PurchaseSheet'
+import { TicketPaste } from '../components/TicketPaste'
+import type { Ticket } from '../lib/ticket'
 import { PurchaseEdit } from '../components/PurchaseEdit'
 import { ConfirmButton, Icon, Sheet, memberName, toast } from '../components/ui'
 
@@ -17,6 +19,8 @@ export function SpendingScreen() {
   const current = monthKey(today)
   const [month, setMonth] = useState(current)
   const [manual, setManual] = useState(false)
+  const [ticket, setTicket] = useState<Ticket | null>(null)
+  const [pasting, setPasting] = useState(false)
   const [budgetOpen, setBudgetOpen] = useState(false)
   const [viewing, setViewing] = useState<PurchaseWithLines | null>(null)
 
@@ -38,6 +42,7 @@ export function SpendingScreen() {
     <>
       <div className="page-head">
         <h1>Gastos</h1>
+        <button className="btn sm" onClick={() => setPasting(true)}><Icon name="camera" /> Ticket</button>
         <button className="btn sm" onClick={() => setManual(true)}><Icon name="plus" /> Compra</button>
       </div>
       <div className="page stack">
@@ -135,6 +140,8 @@ export function SpendingScreen() {
         )}
       </div>
       {manual && <PurchaseSheet items={[]} onClose={() => setManual(false)} />}
+      {pasting && <TicketPaste onClose={() => setPasting(false)} onTicket={(t) => { setPasting(false); setTicket(t) }} />}
+      {ticket && <PurchaseSheet items={[]} ticket={ticket} onClose={() => setTicket(null)} />}
       {budgetOpen && <BudgetSheet month={month} onClose={() => setBudgetOpen(false)} />}
       {viewing && <PurchaseDetail p={viewing} onClose={() => setViewing(null)} />}
     </>

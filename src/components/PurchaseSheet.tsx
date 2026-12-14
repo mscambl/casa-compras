@@ -1,13 +1,15 @@
 import { useMemo, useRef, useState } from 'react'
 import { flush, getState, refresh, reloadPurchases, rpcNow, uid, useStore } from '../lib/store'
-import { getOrCreateProduct } from '../lib/actions'
+import { draftProduct, findProductByName, getOrCreateProduct } from '../lib/actions'
 import { money, parseNum, round2, todayISO } from '../lib/format'
 import { groupByStore } from '../lib/purchases'
+import type { Ticket } from '../lib/ticket'
 import type { Product, ShoppingItem, Store } from '../lib/types'
 import { ProductSearch } from './ProductSearch'
 import { Icon, Sheet, toast } from './ui'
 
-export interface Line { key: string; product: Product; qty: string; total: string; store: string; itemId: string | null }
+/** isNew: producto que aún no existe en casa; se crea al guardar. hint: el texto impreso en el ticket. */
+export interface Line { key: string; product: Product; qty: string; total: string; store: string; itemId: string | null; isNew?: boolean; hint?: string }
 
 export const fmt = (n: number | null) => (n == null ? '' : String(round2(n)).replace('.', ','))
 
@@ -18,6 +20,16 @@ function initialLines(items: ShoppingItem[], products: Product[], fallback: stri
     const unit = i.est_price ?? p.last_price
     const store = i.store_id ?? p.usual_store_id ?? fallback
     return [{ key: i.id, product: p, qty: String(i.qty).replace('.', ','), total: fmt(unit != null ? unit * i.qty : null), store, itemId: i.id }]
+  })
+}
+
+/** Líneas de un ticket leído: las que ya existen en casa usan su producto; el resto, uno nuevo sin guardar. */
+function ticketLines(ticket: Ticket, products: Product[]): Line[] {
+  const store = ticket.store_id ?? ''
+  return ticket.lines.map((l) => {
+    const known = (l.product_id && products.find((p) => p.id === l.product_id)) || findProductByName(l.name)
+    const product = known || draftProduct(l.name)
+    return { key: uid(), product, qty: fmt(l.qty), total: fmt(l.line_total), store, itemId: null, isNew: !known, hint: l.text }
   })
 }
 
@@ -44,7 +56,8 @@ export function LineRows({ lines, setLine, removeLine, multi }: {
       {lines.map((l) => (
         <div className="li wrap" key={l.key} data-testid="ticket-line">
           <div className="grow">
-            <div className="title ellipsis">{l.product.name}</div>
+            <div className="title ellipsis">{l.product.name}{l.isNew && <span className="tag" style={{ marginLeft: 6 }}>nuevo</span>}</div>
+            {l.hint && l.hint !== l.product.name && <div className="small muted ellipsis">Ticket: {l.hint}</div>}
             {l.product.last_price != null && <div className="small muted">Último: {money(l.product.last_price)}/ud</div>}
           </div>
           <input className="input num" style={{ width: 64 }} inputMode="decimal" aria-label={`Cantidad de ${l.product.name}`} value={l.qty} onChange={(e) => setLine(l.key, { qty: e.target.value })} />
@@ -60,8 +73,8 @@ export function LineRows({ lines, setLine, removeLine, multi }: {
   )
 }
 
-/** Cerrar la compra desde la lista (líneas = lo marcado) o registrar una compra manual. */
-export function PurchaseSheet({ items, onClose }: { items: ShoppingItem[]; onClose: () => void }) {
+/** Cerrar la compra desde la lista (líneas = lo marcado), registrar una compra manual o revisar un ticket leído de una foto. */
+export function PurchaseSheet({ items, ticket, onClose }: { items: ShoppingItem[]; ticket?: Ticket; onClose: () => void }) {
   const products = useStore((s) => s.products)
   const stores = useStore((s) => s.stores)
   const members = useStore((s) => s.members)
@@ -79,11 +92,11 @@ export function PurchaseSheet({ items, onClose }: { items: ShoppingItem[]; onClo
     return top ?? purchases[0]?.store_id ?? ''
   }, [items, products, purchases])
 
-  const [lines, setLines] = useState<Line[]>(() => initialLines(items, products, defaultStore))
-  const [store, setStore] = useState(defaultStore) // solo para compras sin líneas y productos que se añaden
+  const [lines, setLines] = useState<Line[]>(() => (ticket ? ticketLines(ticket, products) : initialLines(items, products, defaultStore)))
+  const [store, setStore] = useState(ticket ? ticket.store_id ?? '' : defaultStore) // solo para compras sin líneas y productos que se añaden
   const [totals, setTotals] = useState<Record<string, string>>({}) // importe por tienda si hay varias
-  const [date, setDate] = useState(todayISO())
-  const [total, setTotal] = useState('')
+  const [date, setDate] = useState(ticket?.date ?? todayISO())
+  const [total, setTotal] = useState(ticket ? fmt(ticket.total) : '')
   const [paidBy, setPaidBy] = useState(userId ?? '')
   const [unplanned, setUnplanned] = useState(false)
   const [notes, setNotes] = useState('')
@@ -115,10 +128,14 @@ export function PurchaseSheet({ items, onClose }: { items: ShoppingItem[]; onClo
     }
     setBusy(true)
     try {
+      // Los productos nuevos del ticket se crean ahora (o se reutiliza uno que ya se llame igual).
+      const saved = lines.map((l) => (l.isNew ? { ...l, product: getOrCreateProduct(l.product.name), isNew: false } : l))
+      setLines(saved)
+      const savedGroups = groupByStore(saved)
       // Los productos nuevos tienen que existir en el servidor antes de la compra.
       await flush()
       if (getState().pending) throw new Error('hay cambios pendientes de enviar; inténtalo en unos segundos')
-      const parts = lines.length ? groups.map((g) => ({ store: g.store, lines: g.lines, total: multi ? groupTotal(g) : totalNum })) : [{ store, lines: [], total: totalNum }]
+      const parts = saved.length ? savedGroups.map((g) => ({ store: g.store, lines: g.lines, total: multi ? groupTotal(g) : totalNum })) : [{ store, lines: [], total: totalNum }]
       for (const part of parts) {
         await rpcNow('close_purchase', {
           p_household: getState().household!.id,
@@ -129,7 +146,7 @@ export function PurchaseSheet({ items, onClose }: { items: ShoppingItem[]; onClo
           p_unplanned: unplanned,
           p_lines: part.lines.map((l) => ({ product_id: l.product.id, qty: parseNum(l.qty), line_total: parseNum(l.total), shopping_item_id: l.itemId })),
           p_notes: notes,
-          p_source: items.length ? 'lista' : 'manual',
+          p_source: ticket ? 'foto' : items.length ? 'lista' : 'manual',
           p_purchase_id: opId(part.store),
         })
       }
@@ -144,8 +161,9 @@ export function PurchaseSheet({ items, onClose }: { items: ShoppingItem[]; onClo
   }
 
   return (
-    <Sheet title={items.length ? 'Cerrar compra' : 'Registrar compra'} onClose={onClose}>
+    <Sheet title={ticket ? 'Revisar ticket' : items.length ? 'Cerrar compra' : 'Registrar compra'} onClose={onClose}>
       <div className="stack">
+        {ticket && <p className="small muted" style={{ margin: 0 }}>Leído por Claude. Revisa productos e importes antes de guardar; lo marcado como «nuevo» se añadirá a tus productos.</p>}
         <div className="grid2">
           {!multi && (
             <label className="field"><span>Tienda</span>

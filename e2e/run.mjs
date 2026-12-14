@@ -279,6 +279,48 @@ await step('Editar compra cerrada: separar por tiendas y corregir una cantidad',
   assert(Math.abs(lp - 2.85 / (q + 1)) < 0.011, `último precio de la leche ${lp}`)
 })
 
+await step('Ticket con Claude: las instrucciones llevan mis productos y tiendas', async () => {
+  await mike.page.click('nav >> text=Gastos')
+  await mike.page.click('button:has-text("Ticket")')
+  const prompt = await mike.page.getByLabel('Instrucciones para Claude').inputValue()
+  assert(prompt.includes('Leche') && prompt.includes('Mercadona') && prompt.includes('JSON'), 'instrucciones incompletas')
+})
+
+await step('Ticket con Claude: lo pegado que no es un ticket se avisa', async () => {
+  await mike.page.getByLabel('Respuesta de Claude').fill('No veo bien la foto, ¿puedes repetirla?')
+  await mike.page.click('button:has-text("Revisar ticket")')
+  await mike.page.getByText('No encuentro un ticket').waitFor()
+})
+
+await step('Ticket con Claude: pegar la respuesta, crear lo nuevo y guardar con origen foto', async () => {
+  const before = await mike.page.evaluate(() => window.__cc.getState().purchases.length)
+  const answer = 'Aquí tienes:\n```json\n' + JSON.stringify({
+    store: 'Mercadona', date: '2026-12-01', total: 6.4,
+    lines: [
+      { text: 'LECHE ENTERA 1L', name: 'Leche', qty: 2, line_total: 1.9 },
+      { text: 'AC.OLIVA V.EXTRA', name: 'Aceite de oliva virgen extra', qty: 1, line_total: 4.5 },
+    ],
+  }) + '\n```'
+  await mike.page.getByLabel('Respuesta de Claude').fill(answer)
+  await mike.page.click('button:has-text("Revisar ticket")')
+  await mike.page.getByText('Revisar ticket', { exact: true }).waitFor()
+  await mike.page.getByText('Ticket: AC.OLIVA V.EXTRA').waitFor()
+  assert(await mike.page.getByTestId('ticket-line').filter({ hasText: 'Aceite de oliva' }).getByText('nuevo').count() === 1, 'falta la marca de nuevo')
+  assert(await mike.page.getByTestId('ticket-line').filter({ hasText: 'Leche' }).getByText('nuevo').count() === 0, 'la leche no es nueva')
+  assert(await mike.page.getByLabel('Importe de Leche').inputValue() === '1,9', 'importe de la leche')
+  await mike.page.waitForTimeout(400)
+  await shot(mike.page, 'ticket-revisar')
+  await mike.page.click('button:has-text("Guardar compra")')
+  await mike.page.getByText('Compra guardada: 6,40').waitFor({ timeout: 8000 })
+  const res = await mike.page.evaluate((n) => {
+    const s = window.__cc.getState()
+    const p = s.purchases.find((x) => x.total_paid === 6.4 && x.purchased_on === '2026-12-01')
+    return { count: s.purchases.length - n, source: p?.source, store: s.stores.find((x) => x.id === p?.store_id)?.name,
+      aceite: s.products.filter((x) => x.name === 'Aceite de oliva virgen extra').length }
+  }, before)
+  assert(res.count === 1 && res.source === 'foto' && res.store === 'Mercadona' && res.aceite === 1, JSON.stringify(res))
+})
+
 await step('Exportar CSV de compras', async () => {
   await mike.page.click('nav >> text=Más')
   await mike.page.click('text=Exportar datos')
