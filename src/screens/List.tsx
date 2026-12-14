@@ -66,7 +66,7 @@ export function ListScreen() {
         <h1>Lista</h1>
         <button className="btn sm" onClick={() => setStaples(true)}><Icon name="star" /> Habituales</button>
       </div>
-      <ProductSearch placeholder="Añadir a la lista…" onPick={add} badge={(p) => (items.some((i) => i.product_id === p.id) ? 'En la lista' : null)} />
+      <ProductSearch many placeholder="Añadir a la lista…" onPick={add} badge={(p) => (items.some((i) => i.product_id === p.id) ? 'En la lista' : null)} />
       <div className="page" style={{ paddingTop: 0, paddingBottom: 90 }}>
         <div className="chips" role="group" aria-label="Agrupar por">
           <button className="chip" aria-pressed={groupBy === 'categoria'} onClick={() => switchGroup('categoria')}>Por categoría</button>
@@ -106,7 +106,7 @@ export function ListScreen() {
               <div className="small muted num">{checked.length ? `En el carro ${money(cart)}` : `${pending.length} por comprar`}{unknown ? ` · ${unknown} sin precio` : ''}</div>
             </>)}
           </div>
-          <button className="btn primary" disabled={!checked.length} onClick={() => setClosing(true)}>Cerrar compra</button>
+          <button className="btn primary" disabled={!checked.length} onClick={() => setClosing(true)}>{simple ? 'He terminado' : 'Cerrar compra'}</button>
         </div>
       )}
 

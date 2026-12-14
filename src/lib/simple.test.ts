@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { tabFromHash, visibleTabs } from './tabs'
 import { listSections } from './listGroups'
+import { splitNames } from './text'
 import type { Category, Product, ShoppingItem, Store } from './types'
 
 describe('modo sencillo', () => {
@@ -42,5 +43,20 @@ describe('secciones de la lista', () => {
     const items = [item('i1', 'p1', false, 's1'), item('i3', 'p3'), item('i2', 'p2')]
     const { groups } = listSections(items, products, categories, stores, 'tienda')
     expect(groups.map((g) => [g.name, g.items.map((i) => i.id)])).toEqual([['Mercadona', ['i1', 'i3']], ['Cualquier tienda', ['i2']]])
+  })
+})
+
+describe('añadir varias cosas de golpe', () => {
+  const none = () => false
+  it('separa por comas, punto y coma, saltos de línea e «y»', () => {
+    expect(splitNames('leche, huevos y pan', none)).toEqual(['leche', 'huevos', 'pan'])
+    expect(splitNames('Leche;  tomates\npapel higiénico', none)).toEqual(['Leche', 'tomates', 'papel higiénico'])
+    expect(splitNames('leche huevos', none)).toEqual(['leche huevos'])
+  })
+  it('no repite lo mismo dos veces ni deja trozos vacíos', () => {
+    expect(splitNames('leche, , Leche y pan,', none)).toEqual(['leche', 'pan'])
+  })
+  it('un producto que ya existe con «y» en el nombre no se parte', () => {
+    expect(splitNames('Sal y pimienta', (n) => n === 'Sal y pimienta')).toEqual(['Sal y pimienta'])
   })
 })
