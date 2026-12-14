@@ -101,6 +101,9 @@ export function PurchaseSheet({ items, ticket, onClose }: { items: ShoppingItem[
   const [unplanned, setUnplanned] = useState(false)
   const [notes, setNotes] = useState('')
   const [busy, setBusy] = useState(false)
+  // Modo sencillo: solo tienda e importe; fecha, quién pagó y precio por línea, en «Más detalles».
+  const simple = useStore((s) => s.simple)
+  const [details, setDetails] = useState(!simple || !!ticket)
   // Un id por tienda, el mismo en reintentos: el servidor no duplica la compra.
   const opIds = useRef(new Map<string, string>())
   const opId = (st: string) => {
@@ -158,6 +161,32 @@ export function PurchaseSheet({ items, ticket, onClose }: { items: ShoppingItem[
     } finally {
       setBusy(false)
     }
+  }
+
+  if (!details) {
+    return (
+      <Sheet title="He terminado la compra" onClose={onClose}>
+        <div className="stack" data-testid="quick-close">
+          <p className="small muted" style={{ margin: 0 }}>{lines.length} {lines.length === 1 ? 'producto' : 'productos'}: {lines.map((l) => l.product.name).join(', ')}</p>
+          {multi ? groups.map((g) => (
+            <label className="field" key={g.store}><span>Pagado en {storeName(stores, g.store)} (si lo sabes)</span>
+              <input className="input num big" inputMode="decimal" placeholder="€" value={totals[g.store] ?? ''}
+                aria-label={`Total de ${storeName(stores, g.store)}`} onChange={(e) => setTotals({ ...totals, [g.store]: e.target.value })} />
+            </label>
+          )) : (<>
+            <label className="field"><span>Tienda</span>
+              <StoreSelect label="Tienda" value={lines.length ? groups[0].store : store} onChange={(v) => { setStore(v); setLines((ls) => ls.map((l) => ({ ...l, store: v }))) }} />
+            </label>
+            <label className="field"><span>Total pagado (si lo sabes)</span>
+              <input className="input num big" inputMode="decimal" placeholder="€" value={total} onChange={(e) => setTotal(e.target.value)} />
+            </label>
+          </>)}
+          <button className="btn primary block" disabled={busy} onClick={submit}>{busy ? 'Guardando…' : 'Guardar compra'}</button>
+          <button className="btn ghost block" onClick={() => setDetails(true)}>Más detalles: fecha, quién pagó, precio de cada cosa</button>
+          <p className="small muted">Lo comprado sale de la lista y pasa a «En casa». El importe se puede corregir después con el ticket.</p>
+        </div>
+      </Sheet>
+    )
   }
 
   return (
