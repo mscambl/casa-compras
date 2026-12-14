@@ -15,6 +15,9 @@ describe('instrucciones para Claude', () => {
     expect(p).toContain('Mercadona')
     expect(p).toMatch(/JSON/)
   })
+  it('sirven guardadas en un proyecto de Claude: valen para cada foto que llegue', () => {
+    expect(ticketPrompt(ctx.products, ctx.stores)).toMatch(/^Cada vez que te mande la foto de un ticket/)
+  })
 })
 
 describe('ticket pegado desde Claude', () => {
